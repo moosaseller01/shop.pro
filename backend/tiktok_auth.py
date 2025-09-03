@@ -23,10 +23,14 @@ class TikTokAuth:
         self.redirect_uri = os.getenv('TIKTOK_REDIRECT_URI')
         self.jwt_secret = os.getenv('JWT_SECRET')
         
-        # TikTok API endpoints
+        # TikTok API endpoints (updated to v2)
         self.auth_url = "https://www.tiktok.com/v2/auth/authorize/"
         self.token_url = "https://open.tiktokapis.com/v2/oauth/token/"
         self.user_info_url = "https://open.tiktokapis.com/v2/user/info/"
+        
+        # QR Code v2 API endpoints
+        self.qr_generate_url = "https://open.tiktokapis.com/v2/oauth/get_qrcode/"
+        self.qr_check_url = "https://open.tiktokapis.com/v2/oauth/check_qrcode/"
         
         # In-memory storage for QR sessions (use Redis in production)
         self.qr_sessions = {}
