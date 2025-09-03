@@ -70,10 +70,26 @@ async def check_qr_status(session_id: str):
 @api_router.get("/auth/tiktok/callback")
 async def tiktok_oauth_callback(
     code: str = Query(..., description="Authorization code from TikTok"),
-    state: str = Query(..., description="State parameter")
+    state: str = Query(..., description="State parameter"),
+    error: str = Query(None, description="Error from TikTok"),
+    error_description: str = Query(None, description="Error description from TikTok")
 ):
     """Handle TikTok OAuth callback"""
     try:
+        # Log callback parameters for debugging
+        logging.info(f"TikTok OAuth callback - Code: {code[:10]}..., State: {state[:10]}..., Error: {error}")
+        
+        # Check for OAuth errors from TikTok
+        if error:
+            error_msg = f"TikTok OAuth Error: {error}"
+            if error_description:
+                error_msg += f" - {error_description}"
+            
+            logging.error(error_msg)
+            return RedirectResponse(
+                url=f"http://localhost:3000/login?auth_error=true&message={error_msg}"
+            )
+        
         callback_result = await tiktok_auth.handle_callback(code, state)
         
         if callback_result['success']:
@@ -83,7 +99,7 @@ async def tiktok_oauth_callback(
             )
         else:
             return RedirectResponse(
-                url="http://localhost:3000/login?auth_error=true"
+                url="http://localhost:3000/login?auth_error=true&message=Authentication failed"
             )
             
     except Exception as e:
