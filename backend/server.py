@@ -42,6 +42,56 @@ class StatusCheckCreate(BaseModel):
 async def root():
     return {"message": "Hello World"}
 
+# TikTok Authentication Routes
+@api_router.post("/auth/tiktok/generate-qr")
+async def generate_tiktok_qr():
+    """Generate QR code for TikTok OAuth login"""
+    try:
+        qr_data = tiktok_auth.generate_qr_code()
+        return {
+            "success": True,
+            "data": qr_data
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/tiktok/status/{session_id}")
+async def check_qr_status(session_id: str):
+    """Check QR code scan status"""
+    try:
+        status_data = tiktok_auth.check_qr_status(session_id)
+        return {
+            "success": True,
+            "data": status_data
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/tiktok/callback")
+async def tiktok_oauth_callback(
+    code: str = Query(..., description="Authorization code from TikTok"),
+    state: str = Query(..., description="State parameter")
+):
+    """Handle TikTok OAuth callback"""
+    try:
+        callback_result = await tiktok_auth.handle_callback(code, state)
+        
+        if callback_result['success']:
+            # Redirect to frontend success page with session info
+            return RedirectResponse(
+                url=f"http://localhost:3000/login?auth_success=true&session_id={callback_result['session_id']}"
+            )
+        else:
+            return RedirectResponse(
+                url="http://localhost:3000/login?auth_error=true"
+            )
+            
+    except Exception as e:
+        logging.error(f"OAuth callback error: {str(e)}")
+        return RedirectResponse(
+            url=f"http://localhost:3000/login?auth_error=true&message={str(e)}"
+        )
+
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
     status_dict = input.dict()
