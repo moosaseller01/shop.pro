@@ -34,20 +34,29 @@ class TikTokAuth:
     def generate_qr_code(self) -> dict:
         """Generate a QR code for TikTok OAuth login"""
         try:
+            # Validate required credentials
+            if not self.client_key or not self.client_secret:
+                raise Exception("TikTok client credentials not configured")
+            
             # Generate unique session ID and state
             session_id = str(uuid.uuid4())
             state = secrets.token_urlsafe(32)
             
-            # Build TikTok OAuth URL
+            # Build TikTok OAuth URL with proper parameters
             auth_params = {
                 'client_key': self.client_key,
                 'response_type': 'code',
-                'scope': 'user.info.basic,user.info.profile',
+                'scope': 'user.info.basic',  # Use minimal scope first
                 'redirect_uri': self.redirect_uri,
                 'state': state
             }
             
             auth_url = f"{self.auth_url}?{urlencode(auth_params)}"
+            
+            # Log the auth URL for debugging
+            print(f"Generated TikTok OAuth URL: {auth_url}")
+            print(f"Client Key: {self.client_key}")
+            print(f"Redirect URI: {self.redirect_uri}")
             
             # Generate QR code
             qr = qrcode.QRCode(
