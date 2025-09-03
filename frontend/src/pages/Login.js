@@ -1,68 +1,145 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Progress } from '../components/ui/progress';
-import { Shield, Smartphone, QrCode, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Shield, Smartphone, QrCode, CheckCircle2, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useToast } from '../hooks/use-toast';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const Login = () => {
-  const [step, setStep] = useState('qr'); // qr, scanning, connecting, success
+  const [step, setStep] = useState('loading'); // loading, qr, scanning, connecting, success, error
   const [progress, setProgress] = useState(0);
-  const [qrCode, setQrCode] = useState('');
+  const [qrCodeImage, setQrCodeImage] = useState('');
+  const [sessionId, setSessionId] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { login } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
-    // Generate mock QR code
-    setQrCode(`https://www.tiktok.com/auth/authorize?client_key=awmfllh5v081ekzp&redirect_uri=https://tiktokshoppro.com/callback&response_type=code&scope=user.info.basic&state=${Date.now()}`);
-  }, []);
+    // Check if returning from OAuth callback
+    const authSuccess = searchParams.get('auth_success');
+    const authError = searchParams.get('auth_error');
+    const callbackSessionId = searchParams.get('session_id');
+    const errorMsg = searchParams.get('message');
 
-  const handleQRScan = () => {
-    setStep('scanning');
-    setProgress(25);
-    
-    setTimeout(() => {
-      setStep('connecting');
-      setProgress(60);
+    if (authSuccess && callbackSessionId) {
+      handleAuthCallback(callbackSessionId);
+    } else if (authError) {
+      setStep('error');
+      setErrorMessage(errorMsg || 'Authentication failed. Please try again.');
+    } else {
+      generateQRCode();
+    }
+  }, [searchParams]);
+
+  const generateQRCode = async () => {
+    try {
+      setStep('loading');
+      const response = await axios.post(`${API}/auth/tiktok/generate-qr`);
       
-      setTimeout(() => {
-        setProgress(100);
-        const mockUser = {
-          id: 'tiktok_user_123',
-          username: '@demo_creator',
-          displayName: 'Demo Creator',
-          avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b1e0?w=150&h=150&fit=crop&crop=face',
-          followers: 15420,
-          verified: true,
-          email: 'demo@example.com',
-          phone: '+1234567890',
-          requirements: {
-            profileComplete: false,
-            minimumFollowers: true,
-            emailVerified: true,
-            phoneVerified: false,
-            payoutMethod: false,
-            kycVerification: false
-          }
-        };
+      if (response.data.success) {
+        const { session_id, qr_code_base64 } = response.data.data;
+        setSessionId(session_id);
+        setQrCodeImage(qr_code_base64);
+        setStep('qr');
         
-        login(mockUser);
-        setStep('success');
-        
-        toast({
-          title: "Successfully Connected!",
-          description: "Your TikTok account has been securely linked.",
-        });
+        // Start polling for QR code status
+        startStatusPolling(session_id);
+      } else {
+        throw new Error('Failed to generate QR code');
+      }
+    } catch (error) {
+      console.error('QR generation error:', error);
+      setStep('error');
+      setErrorMessage('Failed to generate QR code. Please try again.');
+      toast({
+        title: "Error",
+        description: "Failed to generate QR code. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
 
-        setTimeout(() => {
-          navigate('/dashboard');
-        }, 2000);
-      }, 2000);
-    }, 1500);
+  const startStatusPolling = (sessionId) => {
+    const pollInterval = setInterval(async () => {
+      try {
+        const response = await axios.get(`${API}/auth/tiktok/status/${sessionId}`);
+        
+        if (response.data.success) {
+          const { status, user_data } = response.data.data;
+          
+          if (status === 'completed' && user_data) {
+            clearInterval(pollInterval);
+            handleSuccessfulAuth(user_data);
+          } else if (status === 'expired') {
+            clearInterval(pollInterval);
+            setStep('error');
+            setErrorMessage('QR code expired. Please generate a new one.');
+          }
+        }
+      } catch (error) {
+        console.error('Status polling error:', error);
+        // Continue polling on error, don't break the flow
+      }
+    }, 2000); // Poll every 2 seconds
+
+    // Clear interval after 5 minutes
+    setTimeout(() => {
+      clearInterval(pollInterval);
+      if (step === 'qr') {
+        setStep('error');
+        setErrorMessage('QR code expired. Please generate a new one.');
+      }
+    }, 300000);
+  };
+
+  const handleAuthCallback = async (callbackSessionId) => {
+    try {
+      setStep('connecting');
+      setProgress(75);
+      
+      const response = await axios.get(`${API}/auth/tiktok/status/${callbackSessionId}`);
+      
+      if (response.data.success && response.data.data.status === 'completed') {
+        handleSuccessfulAuth(response.data.data.user_data);
+      } else {
+        throw new Error('Authentication not completed');
+      }
+    } catch (error) {
+      console.error('Auth callback error:', error);
+      setStep('error');
+      setErrorMessage('Authentication failed. Please try again.');
+    }
+  };
+
+  const handleSuccessfulAuth = (userData) => {
+    setStep('success');
+    setProgress(100);
+    
+    login(userData);
+    
+    toast({
+      title: "Successfully Connected!",
+      description: "Your TikTok account has been securely linked.",
+    });
+
+    setTimeout(() => {
+      navigate('/dashboard');
+    }, 2000);
+  };
+
+  const handleRetry = () => {
+    setStep('loading');
+    setErrorMessage('');
+    generateQRCode();
   };
 
   const renderQRStep = () => (
