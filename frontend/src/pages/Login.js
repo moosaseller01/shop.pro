@@ -295,10 +295,12 @@ const Login = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="px-8 pb-8">
+            {step === 'loading' && renderLoadingStep()}
             {step === 'qr' && renderQRStep()}
             {step === 'scanning' && renderScanningStep()}
             {step === 'connecting' && renderConnectingStep()}
             {step === 'success' && renderSuccessStep()}
+            {step === 'error' && renderErrorStep()}
           </CardContent>
         </Card>
 
