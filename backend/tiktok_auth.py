@@ -177,7 +177,82 @@ class TikTokAuth:
             }
             
         except Exception as e:
-            raise Exception(f"Failed to generate QR code: {str(e)}")
+            raise Exception(f"Failed to generate web OAuth QR code: {str(e)}")
+    
+    def check_qr_status_v2(self, session_id: str) -> dict:
+        """Check QR code status using TikTok's v2 API"""
+        session = self.qr_sessions.get(session_id)
+        
+        if not session:
+            return {'status': 'expired', 'message': 'Session not found or expired'}
+        
+        if datetime.utcnow() > session['expires_at']:
+            del self.qr_sessions[session_id]
+            return {'status': 'expired', 'message': 'QR code expired'}
+        
+        # If we have a QR token, check with TikTok's API
+        if 'qr_token' in session:
+            try:
+                check_payload = {
+                    'client_key': self.client_key,
+                    'qr_token': session['qr_token']
+                }
+                
+                headers = {
+                    'Content-Type': 'application/json'
+                }
+                
+                response = requests.post(
+                    self.qr_check_url,
+                    json=check_payload,
+                    headers=headers,
+                    timeout=10
+                )
+                
+                if response.status_code == 200:
+                    check_result = response.json()
+                    
+                    if check_result.get('data', {}).get('status') == 'confirmed':
+                        # QR code was scanned and confirmed
+                        auth_code = check_result['data'].get('code')
+                        if auth_code:
+                            # Exchange code for tokens
+                            user_data = self.exchange_qr_code_for_user_data(auth_code)
+                            session.update({
+                                'status': 'completed',
+                                'user_data': user_data
+                            })
+                            return {
+                                'status': 'completed',
+                                'user_data': user_data
+                            }
+                    elif check_result.get('data', {}).get('status') == 'expired':
+                        del self.qr_sessions[session_id]
+                        return {'status': 'expired', 'message': 'QR code expired'}
+                        
+            except Exception as e:
+                print(f"QR status check error: {str(e)}")
+                # Fall back to pending status
+        
+        return {
+            'status': session['status'],
+            'user_data': session.get('user_data')
+        }
+    
+    async def exchange_qr_code_for_user_data(self, auth_code: str) -> dict:
+        """Exchange QR code authorization for user data"""
+        try:
+            # Exchange code for access token
+            token_data = await self.exchange_code_for_token(auth_code)
+            access_token = token_data['access_token']
+            
+            # Get user info
+            user_info = await self.get_user_info(access_token)
+            
+            return user_info
+            
+        except Exception as e:
+            raise Exception(f"Failed to exchange QR code for user data: {str(e)}")
     
     def check_qr_status(self, session_id: str) -> dict:
         """Check the status of a QR code session"""
