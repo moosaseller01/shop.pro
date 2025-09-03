@@ -145,10 +145,17 @@ const Login = () => {
   const renderQRStep = () => (
     <div className="text-center space-y-6">
       <div className="w-64 h-64 mx-auto bg-white p-4 rounded-2xl shadow-lg border-2 border-gray-200">
-        <div className="w-full h-full bg-black flex items-center justify-center rounded-xl relative">
-          <QrCode className="w-32 h-32 text-white" />
-          <div className="absolute inset-0 bg-gradient-to-br from-red-500/20 to-pink-500/20 rounded-xl"></div>
-        </div>
+        {qrCodeImage ? (
+          <img 
+            src={qrCodeImage} 
+            alt="TikTok Login QR Code" 
+            className="w-full h-full object-contain rounded-xl"
+          />
+        ) : (
+          <div className="w-full h-full bg-gray-100 flex items-center justify-center rounded-xl">
+            <QrCode className="w-32 h-32 text-gray-400" />
+          </div>
+        )}
       </div>
       
       <div className="space-y-4">
@@ -162,13 +169,29 @@ const Login = () => {
         </div>
       </div>
 
-      <Button 
-        onClick={handleQRScan}
-        className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white px-8 py-3"
-      >
-        <Smartphone className="w-4 h-4 mr-2" />
-        Simulate QR Scan (Demo)
-      </Button>
+      <div className="space-y-3">
+        <p className="text-sm text-blue-600">Waiting for you to scan the QR code...</p>
+        <Button 
+          variant="outline"
+          onClick={handleRetry}
+          className="mx-auto"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Generate New QR Code
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderLoadingStep = () => (
+    <div className="text-center space-y-6">
+      <div className="w-32 h-32 mx-auto">
+        <div className="animate-spin rounded-full h-32 w-32 border-8 border-gray-200 border-t-red-500"></div>
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-2xl font-bold text-gray-900">Generating QR Code...</h3>
+        <p className="text-gray-600">Setting up secure TikTok authentication</p>
+      </div>
     </div>
   );
 
