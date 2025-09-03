@@ -9,6 +9,12 @@ from urllib.parse import urlencode
 from datetime import datetime, timedelta
 from jose import jwt
 from typing import Optional
+from dotenv import load_dotenv
+from pathlib import Path
+
+# Load environment variables from backend/.env
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
 
 class TikTokAuth:
     def __init__(self):
