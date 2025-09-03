@@ -43,6 +43,25 @@ async def root():
     return {"message": "Hello World"}
 
 # TikTok Authentication Routes
+@api_router.get("/auth/tiktok/test")
+async def test_tiktok_config():
+    """Test TikTok app configuration"""
+    try:
+        return {
+            "success": True,
+            "data": {
+                "client_key": tiktok_auth.client_key,
+                "client_key_length": len(tiktok_auth.client_key) if tiktok_auth.client_key else 0,
+                "redirect_uri": tiktok_auth.redirect_uri,
+                "has_client_secret": bool(tiktok_auth.client_secret),
+                "auth_url": tiktok_auth.auth_url,
+                "token_url": tiktok_auth.token_url,
+                "user_info_url": tiktok_auth.user_info_url
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.post("/auth/tiktok/generate-qr")
 async def generate_tiktok_qr():
     """Generate QR code for TikTok OAuth login"""
