@@ -201,7 +201,7 @@ const Login = () => {
         <div className="animate-spin rounded-full h-32 w-32 border-8 border-gray-200 border-t-red-500"></div>
       </div>
       <div className="space-y-2">
-        <h3 className="text-2xl font-bold text-gray-900">Scanning QR Code...</h3>
+        <h3 className="text-2xl font-bold text-gray-900">QR Code Scanned!</h3>
         <p className="text-gray-600">Authenticating with TikTok servers</p>
       </div>
       <Progress value={progress} className="w-64 mx-auto" />
@@ -235,6 +235,27 @@ const Login = () => {
         <p className="text-gray-600">Redirecting to your dashboard...</p>
       </div>
       <Progress value={100} className="w-64 mx-auto" />
+    </div>
+  );
+
+  const renderErrorStep = () => (
+    <div className="text-center space-y-6">
+      <div className="w-32 h-32 mx-auto">
+        <div className="rounded-full h-32 w-32 bg-red-100 flex items-center justify-center">
+          <QrCode className="w-16 h-16 text-red-500" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-2xl font-bold text-red-700">Connection Failed</h3>
+        <p className="text-gray-600">{errorMessage}</p>
+      </div>
+      <Button 
+        onClick={handleRetry}
+        className="bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 px-8 py-3"
+      >
+        <RefreshCw className="w-4 h-4 mr-2" />
+        Try Again
+      </Button>
     </div>
   );
 
